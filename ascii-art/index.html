@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ASCII 아트 생성기</title>
 <script src="https://cdn.jsdelivr.net/npm/figlet@1.7.0/lib/figlet.js"></script>
 <style>
@@ -216,7 +217,7 @@
       크기 <input type="range" id="sizeRange" min="8" max="20" value="12" oninput="applySize(this.value)"> <span id="sizeVal">12px</span>
     </div>
   </div>
-  <div id="output"><div id="empty-hint">텍스트를 입력하고 생성 버튼을 누르세요.\n멋진 ASCII 아트가 만들어집니다!</div></div>
+  <div id="output"><div id="empty-hint">텍스트를 입력하고 생성 버튼을 누르세요.<br>멋진 ASCII 아트가 만들어집니다!</div></div>
 </div>
 
 <div class="toast" id="toast">클립보드에 복사됨!</div>

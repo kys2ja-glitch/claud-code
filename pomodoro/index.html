@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>뽀모도로 타이머</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #1a1a2e;
+    color: #eee;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  h1 { font-size: 1.4rem; letter-spacing: 4px; opacity: 0.6; margin-bottom: 2rem; text-transform: uppercase; }
+
+  .mode-tabs {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .mode-tabs button {
+    padding: 0.4rem 1.2rem;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: transparent;
+    color: #ccc;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+
+  .mode-tabs button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: bold;
+  }
+
+  .timer-ring {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    margin-bottom: 2rem;
+  }
+
+  .timer-ring svg {
+    transform: rotate(-90deg);
+    position: absolute;
+    top: 0; left: 0;
+  }
+
+  #ring-bg { stroke: rgba(255,255,255,0.08); }
+  #ring-progress {
+    stroke: var(--accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear, stroke 0.4s;
+  }
+
+  .timer-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #display {
+    font-size: 4rem;
+    font-weight: 200;
+    letter-spacing: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #mode-label {
+    font-size: 0.8rem;
+    opacity: 0.5;
+    margin-top: 0.3rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .controls {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.25);
+    background: transparent;
+    color: #fff;
+    font-size: 1.4rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .btn.primary {
+    width: 72px;
+    height: 72px;
+    font-size: 1.8rem;
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .btn:hover { transform: scale(1.08); opacity: 0.85; }
+
+  .session-count {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    transition: background 0.3s;
+  }
+
+  .dot.done { background: var(--accent); }
+
+  .log {
+    width: 320px;
+    max-height: 160px;
+    overflow-y: auto;
+    font-size: 0.8rem;
+    opacity: 0.55;
+    padding: 0 0.5rem;
+  }
+
+  .log-entry {
+    padding: 0.3rem 0;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .settings {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+  }
+
+  .settings button {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #ccc;
+    padding: 0.3rem 0.8rem;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.75rem;
+    transition: 0.2s;
+  }
+
+  .settings button:hover { background: rgba(255,255,255,0.14); }
+
+  .settings-panel {
+    display: none;
+    background: #16213e;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 1rem;
+    font-size: 0.8rem;
+    color: #ccc;
+    gap: 0.6rem;
+    flex-direction: column;
+    min-width: 200px;
+  }
+
+  .settings-panel.open { display: flex; }
+
+  .settings-panel label { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+
+  .settings-panel input {
+    width: 60px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    color: #fff;
+    padding: 0.2rem 0.4rem;
+    border-radius: 4px;
+    text-align: center;
+  }
+
+  :root { --accent: #e94560; }
+  body.work { --accent: #e94560; }
+  body.short { --accent: #4ecca3; }
+  body.long { --accent: #45b5f0; }
+
+  .flash { animation: flash 0.4s ease; }
+  @keyframes flash { 0%,100%{opacity:1} 50%{opacity:0.3} }
+</style>
+</head>
+<body class="work">
+
+<h1>🍅 Pomodoro</h1>
+
+<div class="mode-tabs">
+  <button class="active" onclick="switchMode('work')">집중</button>
+  <button onclick="switchMode('short')">짧은 휴식</button>
+  <button onclick="switchMode('long')">긴 휴식</button>
+</div>
+
+<div class="timer-ring">
+  <svg width="260" height="260" viewBox="0 0 260 260">
+    <circle id="ring-bg" cx="130" cy="130" r="115" fill="none" stroke-width="10"/>
+    <circle id="ring-progress" cx="130" cy="130" r="115" fill="none" stroke-width="10"
+      stroke-dasharray="722.6" stroke-dashoffset="0"/>
+  </svg>
+  <div class="timer-center">
+    <div id="display">25:00</div>
+    <div id="mode-label">집중 시간</div>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="btn" onclick="resetTimer()" title="리셋">↺</button>
+  <button class="btn primary" id="startBtn" onclick="toggleTimer()">▶</button>
+  <button class="btn" onclick="skipSession()" title="건너뛰기">⏭</button>
+</div>
+
+<div class="session-count" id="dots"></div>
+
+<div class="log" id="log"></div>
+
+<div class="settings">
+  <button onclick="toggleSettings()">⚙ 설정</button>
+  <div class="settings-panel" id="settingsPanel">
+    <label>집중 시간 (분) <input id="s-work" type="number" value="25" min="1" max="99"></label>
+    <label>짧은 휴식 (분) <input id="s-short" type="number" value="5" min="1" max="30"></label>
+    <label>긴 휴식 (분) <input id="s-long" type="number" value="15" min="1" max="60"></label>
+    <label>세션 수 <input id="s-sessions" type="number" value="4" min="2" max="8"></label>
+    <button onclick="applySettings()">적용</button>
+  </div>
+</div>
+
+<script>
+const CIRC = 2 * Math.PI * 115;
+const ring = document.getElementById('ring-progress');
+const display = document.getElementById('display');
+const modeLabel = document.getElementById('mode-label');
+const startBtn = document.getElementById('startBtn');
+const dotsEl = document.getElementById('dots');
+const logEl = document.getElementById('log');
+
+let config = { work: 25, short: 5, long: 15, sessions: 4 };
+let mode = 'work';
+let totalSeconds = config.work * 60;
+let remaining = totalSeconds;
+let running = false;
+let interval = null;
+let sessionsDone = 0;
+let cycleCount = 0;
+
+const modeInfo = {
+  work:  { label: '집중 시간', cls: 'work' },
+  short: { label: '짧은 휴식', cls: 'short' },
+  long:  { label: '긴 휴식',   cls: 'long'  },
+};
+
+function init() {
+  renderDots();
+  updateRing(1);
+  updateDisplay(remaining);
+}
+
+function renderDots() {
+  dotsEl.innerHTML = '';
+  for (let i = 0; i < config.sessions; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i < sessionsDone ? ' done' : '');
+    dotsEl.appendChild(d);
+  }
+}
+
+function updateDisplay(secs) {
+  const m = String(Math.floor(secs / 60)).padStart(2, '0');
+  const s = String(secs % 60).padStart(2, '0');
+  display.textContent = `${m}:${s}`;
+  document.title = `${m}:${s} — Pomodoro`;
+}
+
+function updateRing(fraction) {
+  ring.style.strokeDashoffset = CIRC * (1 - fraction);
+}
+
+function toggleTimer() {
+  if (running) pause(); else start();
+}
+
+function start() {
+  running = true;
+  startBtn.textContent = '⏸';
+  interval = setInterval(tick, 1000);
+}
+
+function pause() {
+  running = false;
+  startBtn.textContent = '▶';
+  clearInterval(interval);
+}
+
+function tick() {
+  remaining--;
+  updateDisplay(remaining);
+  updateRing(remaining / totalSeconds);
+  if (remaining <= 0) onSessionEnd();
+}
+
+function onSessionEnd() {
+  pause();
+  beep();
+  display.closest('.timer-ring').classList.add('flash');
+  setTimeout(() => display.closest('.timer-ring').classList.remove('flash'), 800);
+
+  const now = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  addLog(modeInfo[mode].label + ' 완료', now);
+
+  if (mode === 'work') {
+    sessionsDone = Math.min(sessionsDone + 1, config.sessions);
+    cycleCount++;
+    renderDots();
+    if (sessionsDone >= config.sessions) {
+      sessionsDone = 0;
+      renderDots();
+      switchMode('long');
+    } else {
+      switchMode('short');
+    }
+  } else {
+    switchMode('work');
+  }
+
+  if (Notification.permission === 'granted') {
+    new Notification('뽀모도로', { body: modeInfo[mode].label + ' 시작!' });
+  }
+}
+
+function switchMode(m) {
+  mode = m;
+  document.body.className = modeInfo[m].cls;
+  document.querySelectorAll('.mode-tabs button').forEach((b, i) => {
+    b.className = ['work','short','long'][i] === m ? 'active' : '';
+  });
+  modeLabel.textContent = modeInfo[m].label;
+  totalSeconds = config[m] * 60;
+  remaining = totalSeconds;
+  updateDisplay(remaining);
+  updateRing(1);
+  startBtn.textContent = '▶';
+  running = false;
+  clearInterval(interval);
+}
+
+function resetTimer() {
+  pause();
+  remaining = totalSeconds;
+  updateDisplay(remaining);
+  updateRing(1);
+}
+
+function skipSession() {
+  if (!confirm('현재 세션을 건너뛸까요?')) return;
+  onSessionEnd();
+}
+
+function addLog(text, time) {
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `<span>${text}</span><span>${time}</span>`;
+  logEl.prepend(entry);
+}
+
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 150, 300].forEach(delay => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.type = 'sine';
+      o.frequency.value = 660;
+      g.gain.setValueAtTime(0.5, ctx.currentTime + delay / 1000);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay / 1000 + 0.3);
+      o.start(ctx.currentTime + delay / 1000);
+      o.stop(ctx.currentTime + delay / 1000 + 0.3);
+    });
+  } catch(e) {}
+}
+
+function toggleSettings() {
+  document.getElementById('settingsPanel').classList.toggle('open');
+}
+
+function applySettings() {
+  config.work     = parseInt(document.getElementById('s-work').value) || 25;
+  config.short    = parseInt(document.getElementById('s-short').value) || 5;
+  config.long     = parseInt(document.getElementById('s-long').value) || 15;
+  config.sessions = parseInt(document.getElementById('s-sessions').value) || 4;
+  sessionsDone = 0;
+  renderDots();
+  switchMode(mode);
+  toggleSettings();
+}
+
+if (Notification.permission === 'default') Notification.requestPermission();
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>ASCII 아트 생성기</title>
+<script src="https://cdn.jsdelivr.net/npm/figlet@1.7.0/lib/figlet.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #0d0d0d;
+    color: #eee;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem;
+  }
+
+  h1 {
+    font-size: 1.2rem;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    opacity: 0.5;
+    margin-bottom: 2rem;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: center;
+    margin-bottom: 1.5rem;
+    width: 100%;
+    max-width: 800px;
+  }
+
+  input[type="text"] {
+    flex: 1;
+    min-width: 220px;
+    padding: 0.7rem 1rem;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    color: #fff;
+    border-radius: 8px;
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input[type="text"]:focus { border-color: #7c6af7; }
+
+  select {
+    padding: 0.7rem 1rem;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    color: #eee;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    outline: none;
+  }
+
+  select:focus { border-color: #7c6af7; }
+
+  .color-strip {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+
+  .swatch {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: transform 0.15s, border-color 0.15s;
+  }
+
+  .swatch:hover { transform: scale(1.2); }
+  .swatch.active { border-color: #fff; transform: scale(1.15); }
+
+  .btn {
+    padding: 0.7rem 1.4rem;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: opacity 0.2s, transform 0.15s;
+  }
+
+  .btn:hover { opacity: 0.85; transform: scale(1.03); }
+  .btn:active { transform: scale(0.97); }
+
+  .btn-primary { background: #7c6af7; color: #fff; }
+  .btn-copy { background: #2a2a2a; color: #ccc; border: 1px solid #333; }
+  .btn-copy.copied { background: #1a3a1a; color: #4ecca3; border-color: #4ecca3; }
+
+  .output-wrap {
+    width: 100%;
+    max-width: 900px;
+    background: #111;
+    border: 1px solid #222;
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+
+  .output-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.6rem 1rem;
+    background: #1a1a1a;
+    border-bottom: 1px solid #222;
+    font-size: 0.75rem;
+    opacity: 0.6;
+  }
+
+  #output {
+    padding: 1.5rem;
+    font-family: 'Courier New', monospace;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    white-space: pre;
+    overflow-x: auto;
+    min-height: 120px;
+    transition: color 0.3s;
+    word-break: keep-all;
+  }
+
+  .font-gallery {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: center;
+    max-width: 900px;
+    margin-bottom: 1.5rem;
+  }
+
+  .font-chip {
+    padding: 0.35rem 0.75rem;
+    border-radius: 20px;
+    border: 1px solid #2a2a2a;
+    background: #161616;
+    color: #aaa;
+    cursor: pointer;
+    font-size: 0.78rem;
+    transition: all 0.15s;
+  }
+
+  .font-chip:hover { border-color: #7c6af7; color: #ccc; }
+  .font-chip.active { background: #7c6af7; border-color: #7c6af7; color: #fff; }
+
+  .size-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: #888;
+  }
+
+  input[type="range"] {
+    accent-color: #7c6af7;
+    width: 120px;
+  }
+
+  #empty-hint {
+    opacity: 0.25;
+    font-size: 0.85rem;
+    font-family: monospace;
+    padding: 2rem;
+    text-align: center;
+    white-space: pre-line;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #4ecca3;
+    color: #111;
+    padding: 0.6rem 1.4rem;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: transform 0.3s;
+    pointer-events: none;
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<h1>✦ ASCII Art Generator</h1>
+
+<div class="controls">
+  <input type="text" id="inputText" placeholder="텍스트를 입력하세요..." value="Hello!" maxlength="30">
+  <select id="fontSelect" onchange="generate()"></select>
+  <div class="color-strip" id="colorStrip"></div>
+  <button class="btn btn-primary" onclick="generate()">생성</button>
+  <button class="btn btn-copy" id="copyBtn" onclick="copyToClipboard()">복사</button>
+</div>
+
+<div class="font-gallery" id="fontGallery"></div>
+
+<div class="output-wrap">
+  <div class="output-header">
+    <span id="fontName">폰트</span>
+    <div class="size-row">
+      크기 <input type="range" id="sizeRange" min="8" max="20" value="12" oninput="applySize(this.value)"> <span id="sizeVal">12px</span>
+    </div>
+  </div>
+  <div id="output"><div id="empty-hint">텍스트를 입력하고 생성 버튼을 누르세요.\n멋진 ASCII 아트가 만들어집니다!</div></div>
+</div>
+
+<div class="toast" id="toast">클립보드에 복사됨!</div>
+
+<script>
+const FONTS = [
+  'Standard', 'Big', 'Block', 'Banner', 'Doom', 'Epic',
+  'Graffiti', 'Ogre', 'Slant', 'Speed', 'Star Wars', 'Varsity',
+  'Whimsy', 'Roman', 'Larry 3D', 'Shadow', 'Thin', 'Isometric1',
+];
+
+const COLORS = [
+  { name: '흰색',    value: '#ffffff' },
+  { name: '보라',    value: '#a78bfa' },
+  { name: '청록',    value: '#4ecca3' },
+  { name: '하늘',    value: '#60c8f5' },
+  { name: '분홍',    value: '#f472b6' },
+  { name: '노랑',    value: '#fbbf24' },
+  { name: '주황',    value: '#fb923c' },
+  { name: '초록',    value: '#4ade80' },
+];
+
+let currentFont = 'Standard';
+let currentColor = '#ffffff';
+let fontsLoaded = false;
+
+// Build color swatches
+const strip = document.getElementById('colorStrip');
+COLORS.forEach((c, i) => {
+  const s = document.createElement('div');
+  s.className = 'swatch' + (i === 0 ? ' active' : '');
+  s.style.background = c.value;
+  s.title = c.name;
+  s.onclick = () => {
+    document.querySelectorAll('.swatch').forEach(x => x.classList.remove('active'));
+    s.classList.add('active');
+    currentColor = c.value;
+    document.getElementById('output').style.color = currentColor;
+  };
+  strip.appendChild(s);
+});
+
+// Build font select + chips
+const sel = document.getElementById('fontSelect');
+const gallery = document.getElementById('fontGallery');
+
+FONTS.forEach(f => {
+  const opt = document.createElement('option');
+  opt.value = f; opt.textContent = f;
+  sel.appendChild(opt);
+
+  const chip = document.createElement('div');
+  chip.className = 'font-chip' + (f === 'Standard' ? ' active' : '');
+  chip.textContent = f;
+  chip.onclick = () => {
+    currentFont = f;
+    sel.value = f;
+    document.querySelectorAll('.font-chip').forEach(x => x.classList.remove('active'));
+    chip.classList.add('active');
+    generate();
+  };
+  gallery.appendChild(chip);
+});
+
+// Load figlet fonts
+function loadFonts(callback) {
+  if (typeof figlet === 'undefined') { setTimeout(() => loadFonts(callback), 100); return; }
+  let loaded = 0;
+  FONTS.forEach(f => {
+    figlet.defaults({ fontPath: 'https://cdn.jsdelivr.net/npm/figlet@1.7.0/fonts' });
+    figlet.preloadFonts([f], () => {
+      loaded++;
+      if (loaded === FONTS.length) { fontsLoaded = true; callback(); }
+    });
+  });
+}
+
+function generate() {
+  const text = document.getElementById('inputText').value.trim() || 'Hello!';
+  const font = document.getElementById('fontSelect').value || currentFont;
+  currentFont = font;
+  document.getElementById('fontName').textContent = font;
+
+  document.querySelectorAll('.font-chip').forEach(c => {
+    c.classList.toggle('active', c.textContent === font);
+  });
+
+  if (!fontsLoaded || typeof figlet === 'undefined') {
+    document.getElementById('output').innerHTML = '<div id="empty-hint">폰트 로딩 중... 잠시만 기다려주세요.</div>';
+    return;
+  }
+
+  figlet.text(text, { font }, (err, result) => {
+    const out = document.getElementById('output');
+    if (err || !result) {
+      out.innerHTML = '<div id="empty-hint">생성 오류. 다른 폰트를 선택해 보세요.</div>';
+      return;
+    }
+    out.textContent = result;
+    out.style.color = currentColor;
+  });
+}
+
+function applySize(v) {
+  document.getElementById('output').style.fontSize = v + 'px';
+  document.getElementById('sizeVal').textContent = v + 'px';
+}
+
+function copyToClipboard() {
+  const text = document.getElementById('output').textContent;
+  if (!text || text.includes('텍스트를')) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ 복사됨';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '복사'; btn.classList.remove('copied'); }, 2000);
+    showToast();
+  });
+}
+
+function showToast() {
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// Keyboard shortcut: Enter to generate
+document.getElementById('inputText').addEventListener('keydown', e => {
+  if (e.key === 'Enter') generate();
+});
+
+// Init
+loadFonts(() => generate());
+</script>
+</body>
+</html>
